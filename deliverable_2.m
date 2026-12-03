@@ -120,4 +120,127 @@ latex(f_t); disp(f_t)
 subsAll = @(E) double(subs(E, [par_syms phi0], [par_vals q0(2)]));
 M0n = subsAll(M0); D0n = subsAll(D0); K0n = subsAll(K0 + K0np);
 
+M0n = subsAll(M0); 
+D0n = subsAll(D0); 
+K0n = subsAll(K0 + K0np);
+
 function out = ternary(c,a,b), if c, out=a; else, out=b; end, end
+
+%% ===== Deliverable 2d: Linear vs Nonlinear simulation =====
+
+% Fill missing parameter values from Table 1 if still NaN
+par_vals(1)  = 5;      % m_b
+par_vals(8)  = 20;     % k_y
+par_vals(14) = 1.2;    % y_ref
+
+%% Recompute numeric matrices (safe)
+M0n = subsAll(M0);
+D0n = subsAll(D0);
+K0n = subsAll(K0 + K0np);
+
+%% ---------- NONLINEAR MODEL ----------
+
+Mnl = jacobian(EoM,qdd);
+Fnl = simplify(EoM - Mnl*qdd);
+
+Mfun = matlabFunction( ...
+    subs(Mnl,[par_syms M_phi y ydot yddot], ...
+              [par_vals 0 0 0 0]), ...
+    'Vars',{x,phi,xdot,phidot});
+
+Ffun = matlabFunction( ...
+    subs(Fnl,[par_syms M_phi y ydot yddot], ...
+              [par_vals 0 0 0 0]), ...
+    'Vars',{x,phi,xdot,phidot});
+
+nonlin_rhs = @(t,z) [ ...
+    z(3);
+    z(4);
+    -Mfun(z(1),z(2),z(3),z(4)) \ ...
+     Ffun(z(1),z(2),z(3),z(4))
+];
+
+%% Initial conditions from assignment
+
+q_init  = [0.35; -pi/4];
+qd_init = [0; 0];
+
+z0_nl = [q_init; qd_init];
+
+%% Simulate nonlinear system
+
+[t_nl,z_nl] = ode45(nonlin_rhs,[0 10],z0_nl);
+
+x_nl   = z_nl(:,1);
+phi_nl = z_nl(:,2);
+
+%% ---------- LINEAR MODEL ----------
+
+A = [ zeros(2) eye(2);
+     -M0n\K0n -M0n\D0n ];
+
+B = zeros(4,1);
+C = eye(4);
+D = zeros(4,1);
+
+sys = ss(A,B,C,D);
+
+% Relative coordinates around equilibrium
+q10 = q_init - q0;
+
+x0_lin = [
+    q10;
+    qd_init
+];
+
+t_lin = linspace(0,10,2000);
+u_lin = zeros(size(t_lin));
+
+[~,~,x_lin] = lsim(sys,u_lin,t_lin,x0_lin);
+
+% Convert back to absolute coordinates
+x_lin_abs   = x_lin(:,1) + q0(1);
+phi_lin_abs = x_lin(:,2) + q0(2);
+
+%% ---------- Plot x(t) ----------
+
+figure
+plot(t_nl,x_nl,'b','LineWidth',2)
+hold on
+plot(t_lin,x_lin_abs,'r--','LineWidth',2)
+
+grid on
+xlim([0 10])
+ylim([0.285 0.616])
+
+xlabel('Time [s]')
+ylabel('x [m]')
+title('Carriage Position')
+legend('Nonlinear','Linearized','Location','best')
+
+%% ---------- Plot phi(t) ----------
+
+figure
+plot(t_nl,phi_nl,'b','LineWidth',2)
+hold on
+plot(t_lin,phi_lin_abs,'r--','LineWidth',2)
+
+grid on
+xlim([0 10])
+ylim([-2.238 -0.418])
+
+xlabel('Time [s]')
+ylabel('\phi [rad]')
+title('Milling Head Angle')
+legend('Nonlinear','Linearized','Location','best')
+
+%% ---------- Quantitative comparison ----------
+
+x_lin_interp   = interp1(t_lin,x_lin_abs,t_nl);
+phi_lin_interp = interp1(t_lin,phi_lin_abs,t_nl);
+
+err_x   = max(abs(x_nl - x_lin_interp));
+err_phi = max(abs(phi_nl - phi_lin_interp));
+
+fprintf('\nMaximum x deviation between models   : %.6f m\n',err_x);
+fprintf('Maximum phi deviation between models : %.6f rad\n',err_phi);
