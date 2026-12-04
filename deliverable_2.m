@@ -126,6 +126,7 @@ K0n = subsAll(K0 + K0np);
 
 function out = ternary(c,a,b), if c, out=a; else, out=b; end, end
 
+
 %% ===== Deliverable 2d: Linear vs Nonlinear simulation =====
 
 % Fill missing parameter values from Table 1 if still NaN
@@ -133,12 +134,13 @@ par_vals(1)  = 5;      % m_b
 par_vals(8)  = 20;     % k_y
 par_vals(14) = 1.2;    % y_ref
 
-%% Recompute numeric matrices (safe)
+
+%% Recompute numeric matrices
 M0n = subsAll(M0);
 D0n = subsAll(D0);
 K0n = subsAll(K0 + K0np);
 
-%% ---------- NONLINEAR MODEL ----------
+%% Nonlinear model
 
 Mnl = jacobian(EoM,qdd);
 Fnl = simplify(EoM - Mnl*qdd);
@@ -174,7 +176,7 @@ z0_nl = [q_init; qd_init];
 x_nl   = z_nl(:,1);
 phi_nl = z_nl(:,2);
 
-%% ---------- LINEAR MODEL ----------
+%% Linear model
 
 A = [ zeros(2) eye(2);
      -M0n\K0n -M0n\D0n ];
@@ -202,7 +204,7 @@ u_lin = zeros(size(t_lin));
 x_lin_abs   = x_lin(:,1) + q0(1);
 phi_lin_abs = x_lin(:,2) + q0(2);
 
-%% ---------- Plot x(t) ----------
+%% Plot x(t)
 
 figure
 plot(t_nl,x_nl,'b','LineWidth',2)
@@ -218,7 +220,7 @@ ylabel('x [m]')
 title('Carriage Position')
 legend('Nonlinear','Linearized','Location','best')
 
-%% ---------- Plot phi(t) ----------
+%% Plot phi(t)
 
 figure
 plot(t_nl,phi_nl,'b','LineWidth',2)
@@ -234,7 +236,7 @@ ylabel('\phi [rad]')
 title('Milling Head Angle')
 legend('Nonlinear','Linearized','Location','best')
 
-%% ---------- Quantitative comparison ----------
+%% Model comparison
 
 x_lin_interp   = interp1(t_lin,x_lin_abs,t_nl);
 phi_lin_interp = interp1(t_lin,phi_lin_abs,t_nl);
