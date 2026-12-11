@@ -54,6 +54,46 @@ for k = 1:4
     c = U.' * M0u * q10(:, k)
 end
 
+%% Question f) Transfer functions G1(s), G2(s)
+% Damped linear system (Deliverable 2 matrices with damping)
+M = M0n;  D = D0n;  K = K0n;          % damped values from deliverable 2
+disp(D)                                % verify D0 ~= 0
+
+s = tf('s');
+Gs = inv(M*s^2 + D*s + K) * [0; 1];    % 2x1 transfer function matrix
+G1 = Gs(1);                            % X1/M_phi
+G2 = Gs(2);                            % Phi1/M_phi
+
+% Bode plots (computed manually so the axes can be labelled as required)
+Om = logspace(-1, 3, 2000);
+[mag1, ph1] = bode(G1, Om);  mag1 = squeeze(mag1);  ph1 = squeeze(ph1);
+[mag2, ph2] = bode(G2, Om);  mag2 = squeeze(mag2);  ph2 = squeeze(ph2);
+
+figure
+subplot(2,1,1)
+semilogx(Om, 20*log10(mag1), 'b', 'LineWidth', 1.5); grid on
+ylabel('|G_1(j\Omega)| = |X_1/M_\phi| [dB]')
+title('Bode diagram of G_1(j\Omega) = X_1(j\Omega)/M_\phi(j\Omega)')
+subplot(2,1,2)
+semilogx(Om, ph1, 'b', 'LineWidth', 1.5); grid on
+ylabel('\angle G_1(j\Omega) [deg]'); xlabel('Excitation frequency \Omega [rad/s]')
+
+figure
+subplot(2,1,1)
+semilogx(Om, 20*log10(mag2), 'b', 'LineWidth', 1.5); grid on
+ylabel('|G_2(j\Omega)| = |\Phi_1/M_\phi| [dB]')
+title('Bode diagram of G_2(j\Omega) = \Phi_1(j\Omega)/M_\phi(j\Omega)')
+subplot(2,1,2)
+semilogx(Om, ph2, 'b', 'LineWidth', 1.5); grid on
+ylabel('\angle G_2(j\Omega) [deg]'); xlabel('Excitation frequency \Omega [rad/s]')
+
+%% Question g) Gains at omega_2
+gain1 = abs(evalfr(G1, 1j*w2));         % m/Nm
+gain2 = abs(evalfr(G2, 1j*w2));         % rad/Nm
+fprintf('|G1(jw2)| = %.4e m/Nm\n|G2(jw2)| = %.4e rad/Nm\n', gain1, gain2)
+fprintf('For 30 Nm: x1 amplitude = %.4e m, phi1 amplitude = %.4e rad\n', 30*gain1, 30*gain2)
+
+
 %% Question d)
 omega_exc = w2;
 
@@ -122,3 +162,4 @@ fprintf('\nQuestion e\n');
 fprintf('Amplitude at w2      = %.6f rad\n',A_d);
 fprintf('Amplitude at 1.2*w2  = %.6f rad\n',A_e);
 fprintf('Amplitude ratio      = %.3f\n',A_d/A_e);
+
