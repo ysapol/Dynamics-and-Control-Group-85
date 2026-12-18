@@ -85,3 +85,45 @@ info1 = stepinfo(T1); info2 = stepinfo(T2); info3 = stepinfo(T3);
 OS = [info1.Overshoot, info2.Overshoot, info3.Overshoot]          % [%]
 Ts = [info1.SettlingTime, info2.SettlingTime, info3.SettlingTime] % [s]
 damp(T1); damp(T2); damp(T3);
+
+%% Question f) - PD controller vs. P2, step response on [0, 2.9] s
+C_PD = 11*s + 230;
+T_PD = feedback(C_PD*G, 1);
+
+t = linspace(0, 2.9, 20000);
+[yPD, ~] = step(T_PD, t);
+[y2,  ~] = step(T2,   t);
+
+figure('Position', [100 100 800 460]); hold on
+plot(t, y2,  'Color', c2, 'LineWidth', 2);
+plot(t, yPD, 'Color', c1, 'LineWidth', 2);
+yline(dcgain(T2),   '--', 'Color', c2);
+yline(dcgain(T_PD), '--', 'Color', c1);
+grid on; xlim([0 2.9]); ylim([0 1.5])
+xlabel('Time (s)'); ylabel('Amplitude')
+title('Closed-loop step responses: PD controller vs. P_2')
+legend('C(s) = P_2 = 300', 'C(s) = 11s + 230 (PD)', 'Location', 'northeast');
+exportgraphics(gcf, 'step_PD.eps', 'ContentType', 'vector');
+
+fv_PD = dcgain(T_PD)             % 230*0.01/(1+230*0.01) = 0.697
+
+%% Question g) - Pole-zero map PD vs. P2
+pPD = pole(T_PD); zPD = zero(T_PD);
+p2  = pole(T2);   z2  = zero(T2);
+
+figure('Position', [100 100 800 580]); hold on
+plot(real(p2),  imag(p2),  'x', 'Color', c2, 'LineWidth', 2, 'MarkerSize', 10);
+plot(real(pPD), imag(pPD), 'x', 'Color', c1, 'LineWidth', 2, 'MarkerSize', 10);
+plot(real(z2),  imag(z2),  'ko', 'LineWidth', 1.5, 'MarkerSize', 9);   % zeros of G(s); extra PD zero at -20.9 is outside the window
+xline(0, 'k');
+xlim([-6.2 -0.14]); ylim([-20 20]);
+xlabel('Real axis (s^{-1})'); ylabel('Imaginary axis (s^{-1})');
+title('Pole-zero map: PD controller vs. P_2'); grid on
+legend('poles, C = P_2', 'poles, C = 11s+230', 'zeros of G(s)', ...
+       'Location', 'southoutside', 'NumColumns', 2);
+exportgraphics(gcf, 'pzmap_PD.eps', 'ContentType', 'vector');
+
+infoPD = stepinfo(T_PD); info2 = stepinfo(T2);
+OS = [info2.Overshoot,    infoPD.Overshoot]       % [%]
+Ts = [info2.SettlingTime, infoPD.SettlingTime]    % [s]
+damp(T2); damp(T_PD);
